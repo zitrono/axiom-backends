@@ -9,6 +9,7 @@ The RISC-V instance of the `Backend` record of `Alpha.Arch` for bedrock2 source 
 | `dune-project`, `dune` | stock dune 3.24, rocq 0.14; the flags of every library |
 | `framework.pin` | the framework release this backend builds against: the sha256 of the release's `manifest.json` |
 | `image.pin` | this backend's image: the digest of the release's image with the bedrock2, riscv-coq and coqutil closure added as one layer and nothing else; the owner reviews it with the trusted base, since the layer is the libraries the backend trusts |
+| `BUILD-IMAGE.md` | what the backend's image is, how `image.pin` is made and checked, and what its publication waits on |
 | `image/add-layer.py` | how the image is made: the release's image plus one layer of another image, through `docker save` and `docker load` |
 | `lib/` | the library `Alpha.BackendRiscv` (the printers `AssumptionsPrint.v`, `AcceptPrint.v` are rules, not modules) |
 | `lib/TrustedBase.v` | the trusted base in one file: the two extensionality axioms, the bedrock2/riscv-coq libraries, the reading of the ISA, the processor |
