@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # tag v4.4.0 (the tag v4 named this commit on 2026-12-08); a tag moves, a commit does not
         with:
           persist-credentials: false
       - name: The pinned release and the image
