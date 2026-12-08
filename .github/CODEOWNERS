@@ -4,6 +4,7 @@
 /riscv/framework.pin          @zitrono
 /riscv/image.pin              @zitrono
 /riscv/image/                 @zitrono
+/riscv/BUILD-IMAGE.md         @zitrono
 /riscv/check                  @zitrono
 dune-project                  @zitrono
 dune                          @zitrono
