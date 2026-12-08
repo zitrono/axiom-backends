@@ -6,7 +6,8 @@ From Stdlib Require Import Strings.Ascii.
 Import ListNotations.
 From coqutil Require Import Map.Interface Word.Bitwidth Word.Bitwidth32 Map.Properties Byte.
 From bedrock2 Require Import Syntax Semantics MetricLeakageSemantics MetricLogging.
-From Alpha.Arch Require Import WordIR_units.WordIR__WordIR WordIR_units.WordIR__WordFit WordIR_units.WordIR__Access.
+From Alpha.Arch Require Import WordIR_units.WordIR__WordIR WordIR_units.WordIR__Access.
+From Alpha.ArchKit Require Import WordIR_units.WordIR__WordFit.
 From compiler Require Import SeparationLogic.
 From Alpha.BackendRiscv Require Import MemMap Boot.
 Local Open Scope string_scope.

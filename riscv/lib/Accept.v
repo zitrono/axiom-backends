@@ -12,7 +12,8 @@ From riscv.Spec Require Import Decode.
 From riscv.Utility Require Import Utility bverify.
 From compiler Require Import MMIO Pipeline FlatToRiscvCommon.
 From bedrock2 Require FE310CSemantics.
-From Alpha.Arch Require Import Backend_units.Backend__Backend Backend_units.Backend__Core WordIR_units.WordIR__WordIR WordIR_units.WordIR__WordFit WordIR_units.WordIR__ProgramCore.
+From Alpha.Arch Require Import Backend_units.Backend__Backend Backend_units.Backend__Core WordIR_units.WordIR__WordIR WordIR_units.WordIR__ProgramCore.
+From Alpha.ArchKit Require Import WordIR_units.WordIR__WordFit.
 From Alpha.Arch Require Import AppCompile_units.AppCompile__Compile.
 From Alpha.BackendRiscv Require Import MemMap Boot Front FrontRefine Fit Inst Naming.
 

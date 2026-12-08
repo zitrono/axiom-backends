@@ -2,7 +2,8 @@
    The program of an application is its word core: the compiled forms as entries, the locations of the arguments and of the answer's cells as the compile numbers them, the widths of the answers from the word core (ansLen), and THE ONE START IMAGE, the image of the meaning's startState, taken from the word core (an application supplies none). The invariant of the fit holds of that image: its cells are all 0, and the fit is checked for ANY IMAGE AND ANY ARGUMENTS, the cells at most 2^32 - 1 and the locals at most 2^32 - 1 (L = M = 2^32 - 1). The bound of the answer's cells is the largest width of an answer. What an application is asked, per application and by computation, is the fit (field Hfit), the encodings and the sizes of its compiled program (the Fits record of Reference), and that an entry takes at most eight words and the answer has at most eight cells (Hports). *)
 From Stdlib Require Import List ZArith Arith Lia Bool.
 Import ListNotations.
-From Alpha.Arch Require Import WordIR_units.WordIR__WordIR WordIR_units.WordIR__WordFit.
+From Alpha.Arch Require Import WordIR_units.WordIR__WordIR.
+From Alpha.ArchKit Require Import WordIR_units.WordIR__WordFit.
 From Alpha.Arch Require Import AppSyntax_units.AppSyntax__Finite AppSyntax_units.AppSyntax__Syntax AppMeaning_units.AppMeaning__Meaning AppLayout_units.AppLayout__Folds.
 From Alpha.Arch Require Import AppCompile_units.AppCompile__Compile AppToMachine_units.AppToMachine__Cores.
 From Alpha.BackendRiscv Require Import Accept.

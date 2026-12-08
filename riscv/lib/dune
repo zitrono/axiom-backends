@@ -1,8 +1,8 @@
-; Alpha.BackendRiscv: the RISC-V instance of the Backend record of Alpha.Arch for bedrock2 source cores, through the pinned bedrock2 compiler. The closure of the compiler (bedrock2, coqutil, riscv-coq) is installed in the build image as Rocq theories and named in (theories ...) below. Alpha.Arch, Alpha.Base and Alpha.Apps come from the framework release pinned by ../framework.pin (../check puts it on ROCQPATH).
+; Alpha.BackendRiscv: the RISC-V instance of the Backend record of Alpha.Arch for bedrock2 source cores, through the pinned bedrock2 compiler. The closure of the compiler (bedrock2, coqutil, riscv-coq) is installed in the build image as Rocq theories and named in (theories ...) below. Alpha.Arch, Alpha.ArchKit, Alpha.Base and Alpha.Apps come from the framework release pinned by ../framework.pin (../check puts it on ROCQPATH).
 ; The one warning exception, with its cause: the closure and the Stdlib libraries it loads are deprecated in Stdlib 9.x ([deprecated], [deprecated-transitive-library-file]); a file here does not use a deprecated name by choice, and every other warning of -w +all stays an error.
 (rocq.theory
  (name Alpha.BackendRiscv)
- (theories Alpha.Arch Alpha.Base Ltac2 coqutil bedrock2 riscv compiler bedrock2Examples)
+ (theories Alpha.Arch Alpha.ArchKit Alpha.Base Ltac2 coqutil bedrock2 riscv compiler bedrock2Examples)
  (modules :standard \ AssumptionsPrint AcceptPrint)
  (mode vo)
  (flags :standard -w -deprecated,-deprecated-transitive-library-file,-disj-pattern-notation,-nonprimitive-projection-syntax,-bad-template-constraint))
