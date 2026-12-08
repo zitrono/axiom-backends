@@ -2,6 +2,8 @@
 /riscv/lib/TrustedBase.v      @zitrono
 /riscv/expected-*.txt         @zitrono
 /riscv/framework.pin          @zitrono
+/riscv/image.pin              @zitrono
+/riscv/image/                 @zitrono
 /riscv/check                  @zitrono
 dune-project                  @zitrono
 dune                          @zitrono

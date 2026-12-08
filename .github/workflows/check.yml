@@ -1,7 +1,7 @@
-# The hosted check of the backends in this repository: each backend folder's own ./check against the framework release its framework.pin names, in the release's image.
+# The hosted check of the backends in this repository: each backend folder's own ./check against the framework release its framework.pin names, in the backend's image (image.pin), which ./check compares by layers with the release's image.
 # It runs on pushes to branches of this repository, where the secret exists. It has no pull_request trigger: a pull request from a fork gets no secret and is not run here; the owner's own run (the certification run of the registry) checks it.
 # It runs on a GitHub-hosted runner. No self-hosted runner, ever.
-# Secret AXIOM_RELEASES_TOKEN (the owner's, set by the owner): a token that reads the private repository zitrono/project-axiom-team (releases) and the private container package ghcr.io/zitrono/axiom-build (read:packages).
+# Secret AXIOM_RELEASES_TOKEN (the owner's, set by the owner): a token that reads the private repository zitrono/project-axiom-team (releases) and the private container packages ghcr.io/zitrono/axiom-build and ghcr.io/zitrono/axiom-backend-riscv (read:packages).
 name: check
 on:
   push:
@@ -30,7 +30,11 @@ jobs:
           image=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$RUNNER_TEMP/releases/$tag/manifest.json")
           echo "$GH_TOKEN" | docker login ghcr.io -u zitrono --password-stdin
           docker pull "ghcr.io/zitrono/axiom-build@$image"
-          echo "AXIOM_IMAGE_REF=ghcr.io/zitrono/axiom-build@$image" >> "$GITHUB_ENV"
+          echo "AXIOM_RELEASE_IMAGE_REF=ghcr.io/zitrono/axiom-build@$image" >> "$GITHUB_ENV"
+          # the backend's own image (riscv/image.pin): the release's image with the backend's libraries added as layers; ./check compares the layers of the two
+          backend=$(tr -d ' \t\r\n' < riscv/image.pin)
+          docker pull "ghcr.io/zitrono/axiom-backend-riscv@$backend"
+          echo "AXIOM_IMAGE_REF=ghcr.io/zitrono/axiom-backend-riscv@$backend" >> "$GITHUB_ENV"
           echo "FRAMEWORK_RELEASES=$RUNNER_TEMP/releases" >> "$GITHUB_ENV"
       - name: The four checks of the reference backend
         run: ./riscv/check

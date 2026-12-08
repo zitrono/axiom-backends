@@ -1,11 +1,12 @@
 #!/bin/sh
-# ./check: the four checks of this backend against the framework release that framework.pin names, in the image of that release.
+# ./check: the four checks of this backend against the framework release that framework.pin names, in the backend's own image (image.pin): the release's image with the backend's libraries added as layers and nothing else.
 #   1 build            the theory Alpha.BackendRiscv compiles (stock dune, the image's Rocq)
 #   2 rocqchk          rocqchk over each module of this library
 #   3 assumptions      Print Assumptions of the instance side equals the print of the trusted base's axioms (lib/TrustedBase.v); the scope sentence is expected-scope.txt
 #   4 acceptance       the acceptance print over the released applications is expected-accept.txt
 # Their results are the exit code of `dune build @verify` and, in _build/default/lib: assumptions_backend.out, allowance_backend.out, scope_backend.out, app_accept.out.
-# AXIOM_IMAGE_REF names the image by a reference that ends in @<the manifest's image digest> (the hosted check pulls ghcr.io/zitrono/axiom-build@sha256:...); default: the digest itself, as a local image.
+# THE IMAGE (item backend-names-its-image): image.pin holds the digest of this backend's image. The check starts it only when docker's own record of its layers (RootFS.Layers) begins with exactly the layers of the image the release's manifest names, and has more; any other image is refused (exit 2). Rocq's refusal of a library compiled against another release stays the second line.
+# AXIOM_IMAGE_REF names the backend's image by a reference that ends in @<image.pin's digest>, AXIOM_RELEASE_IMAGE_REF the release's image by a reference that ends in @<the manifest's image digest> (the hosted check pulls ghcr.io/zitrono/axiom-backend-riscv@sha256:... and ghcr.io/zitrono/axiom-build@sha256:...); default: the digests themselves, as local images.
 # FRAMEWORK_RELEASES names the directory of releases (default /mnt/nvme/gc-dev/releases/framework); the release is the one whose manifest.json has the sha256 of framework.pin.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P); cd "$here"
@@ -18,14 +19,34 @@ for d in "$releases"/*/; do
 done
 [ -n "$rel" ] || { echo "check: no release under $releases has the manifest digest $pin" >&2; exit 2; }
 field() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]] if len(sys.argv)<4 else json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]]["sha256"])' "$rel/manifest.json" "$@"; }
-image=$(field image)
+image=$(field image)      # the release's image
+backend=$(tr -d ' \t\r\n' < image.pin)
+case "$backend" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "check: image.pin holds no sha256 digest" >&2; exit 2 ;; esac
 tar_sha=$(field artefacts compiled)
 [ "$(sha256sum "$rel/framework-compiled.tar" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: framework-compiled.tar of $rel does not have the digest its manifest names" >&2; exit 2; }
 rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/framework-compiled.tar" -C .framework/compiled
-ref=${AXIOM_IMAGE_REF:-$image}
-case "$ref" in "$image"|*"@$image") ;; *) echo "check: AXIOM_IMAGE_REF $ref does not end in @$image, the image the manifest names" >&2; exit 2 ;; esac
+ref=${AXIOM_IMAGE_REF:-$backend}
+case "$ref" in "$backend"|*"@$backend") ;; *) echo "check: AXIOM_IMAGE_REF $ref does not end in @$backend, the image image.pin names" >&2; exit 2 ;; esac
+rref=${AXIOM_RELEASE_IMAGE_REF:-$image}
+case "$rref" in "$image"|*"@$image") ;; *) echo "check: AXIOM_RELEASE_IMAGE_REF $rref does not end in @$image, the image the manifest names" >&2; exit 2 ;; esac
+# the prefix check, by docker's own record of the two images and not by trust: the backend's image is the release's image with layers added
+python3 -I - "$backend" "$image" "$ref" "$rref" <<'PY' || exit 2
+import json, subprocess, sys
+backend, image, ref, rref = sys.argv[1:]
+def inspect(r):
+    p = subprocess.run(['docker', 'image', 'inspect', '--format', '{{.Id}} {{json .RootFS.Layers}}', r], capture_output=True, text=True)
+    if p.returncode: sys.exit('check: docker has no image %s' % r)
+    i, _, l = p.stdout.strip().partition(' ')
+    return i, json.loads(l)
+rid, below = inspect(rref)
+bid, above = inspect(ref)
+if rid != image: sys.exit('check: the release image %s is %s, not the %s the manifest names' % (rref, rid, image))
+if bid != backend: sys.exit('check: the backend image %s is %s, not the %s image.pin names' % (ref, bid, backend))
+if len(above) <= len(below) or above[:len(below)] != below: sys.exit('check: the layers of the backend image %s (%d) do not begin with the %d layers of the release image %s: refused' % (backend, len(above), len(below), image))
+print('check: the backend image %s is the release image %s with %d layer(s) added' % (backend, image, len(above) - len(below)))
+PY
 t0=$(date +%s)
 docker run --rm -i --init --network none --user "$(id -u):$(id -g)" --mount "type=bind,src=$here,dst=$here" -w "$here" \
   -e ROCQPATH="$here/.framework/compiled" -e DUNE_CACHE=disabled -e HOME="$here/.framework" \
   "$ref" dune build --root . @verify
-echo "check: the four checks are green against $rel (image $image, $(( $(date +%s) - t0 )) s)"
+echo "check: the four checks are green against $rel (backend image $backend on release image $image, $(( $(date +%s) - t0 )) s)"
