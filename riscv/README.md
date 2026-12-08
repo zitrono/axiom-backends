@@ -25,7 +25,7 @@ The RISC-V instance of the `Backend` record of `Alpha.Arch` for bedrock2 source 
 | 1 build | the theory compiles | exit code; `_build/default/lib/*.vo` |
 | 2 rocqchk | each module of the library, once (`-norec`) | `_build/default/lib/rocqchk.out` |
 | 3 assumptions | `Print Assumptions` of the instance side equals the print of `TrustedBase.libraryAxioms`; the scope sentence equals `expected-scope.txt` | `_build/default/lib/assumptions_backend.out`, `allowance_backend.out`, `scope_backend.out` |
-| 4 acceptance | the acceptance print over the released applications (Mailbox, Review) equals `expected-accept.txt` | `_build/default/lib/app_accept.out` |
+| 4 acceptance | the acceptance print over the applications of the release's list equals `expected-accept.txt` | `_build/default/lib/app_accept.out` |
 
 ## The pin
 
