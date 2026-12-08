@@ -1,0 +1,45 @@
+; Alpha.BackendRiscv: the RISC-V instance of the Backend record of Alpha.Arch for bedrock2 source cores, through the pinned bedrock2 compiler. The closure of the compiler (bedrock2, coqutil, riscv-coq) is installed in the build image as Rocq theories and named in (theories ...) below. Alpha.Arch, Alpha.Base and Alpha.Apps come from the framework release pinned by ../framework.pin (../check puts it on ROCQPATH).
+; The one warning exception, with its cause: the closure and the Stdlib libraries it loads are deprecated in Stdlib 9.x ([deprecated], [deprecated-transitive-library-file]); a file here does not use a deprecated name by choice, and every other warning of -w +all stays an error.
+(rocq.theory
+ (name Alpha.BackendRiscv)
+ (theories Alpha.Arch Alpha.Base Ltac2 coqutil bedrock2 riscv compiler bedrock2Examples)
+ (modules :standard \ AssumptionsPrint AcceptPrint)
+ (mode vo)
+ (flags :standard -w -deprecated,-deprecated-transitive-library-file,-disj-pattern-notation,-nonprimitive-projection-syntax,-bad-template-constraint))
+
+; the two printers are not modules of the theory: each is compiled by a rule that depends on every .vo of the theory (stock dune has no rocq_closure_of; see ../README.md)
+(rule
+ (targets assumptions_backend.out allowance_backend.out scope_backend.out AssumptionsPrint.glob)
+ (deps AssumptionsPrint.v ../framework.pin (glob_files *.vo))
+ (action (run rocq compile -w -default-output-directory -Q . Alpha.BackendRiscv %{read-lines:../flags/stdlib.flags} AssumptionsPrint.v)))
+
+(rule
+ (targets app_accept.out AcceptPrint.glob)
+ (deps AcceptPrint.v ../framework.pin (glob_files *.vo))
+ (action (run rocq compile -w -default-output-directory -Q . Alpha.BackendRiscv %{read-lines:../flags/stdlib.flags} AcceptPrint.v)))
+
+; check 3: the assumptions of the instance side equal the assumptions of the trusted base's axioms, and the scope sentence is the expected one
+(rule
+ (alias assumptions)
+ (action
+  (progn
+   (diff ../expected-scope.txt scope_backend.out)
+   (diff allowance_backend.out assumptions_backend.out))))
+
+; check 4: the acceptance print over the released applications is the expected one
+(rule
+ (alias acceptance)
+ (action (diff ../expected-accept.txt app_accept.out)))
+
+; check 2: rocqchk over the modules of this library (each once, -norec: its own body, its dependencies being checked where they are)
+(rule
+ (alias rocqchk)
+ (targets rocqchk.out)
+ (deps (glob_files *.vo) ../framework.pin ../flags/stdlib.flags)
+ (action (with-stdout-to rocqchk.out (system "rocqchk -o -Q . Alpha.BackendRiscv $(tr '\\n' ' ' < ../flags/stdlib.flags) $(for f in *.vo; do printf -- '-norec Alpha.BackendRiscv.%s ' ${f%.vo}; done)"))))
+
+; the four checks under one name: dune build @verify (check 1 is the build of the theory: its .vo are the dependencies)
+(rule
+ (alias verify)
+ (deps (glob_files *.vo) (alias assumptions) (alias acceptance) (alias rocqchk))
+ (action (progn)))

@@ -1,0 +1,12 @@
+Mailbox fits for any image and any arguments (L = M = 2^32 - 1) true
+Mailbox ports true largest arity 3 answer cells 2
+Mailbox compiled true valid true instructions 672
+Mailbox encodings true
+Mailbox sizes true code bytes 2688 image cells 12 stack words 14
+Mailbox accepted true
+Review fits for any image and any arguments (L = M = 2^32 - 1) true
+Review ports true largest arity 3 answer cells 3
+Review compiled true valid true instructions 838
+Review encodings true
+Review sizes true code bytes 3352 image cells 6 stack words 13
+Review accepted true

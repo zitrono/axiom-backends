@@ -1,0 +1,34 @@
+# riscv: the RISC-V reference backend of the axiom framework
+
+The RISC-V instance of the `Backend` record of `Alpha.Arch` for bedrock2 source cores, through the pinned bedrock2 compiler. It is the reference implementation and proof of concept of a backend, not the framework's required or only target. Its root statement (`lib/RiscvRoot.v`): for every application whose compiled program meets four computed conditions, the Backend of the application's word core exists and realization holds at it. `expected-scope.txt` is the sentence of the scope; `lib/Reference.v` and `lib/Table.v` carry the claim and the per-application table.
+
+## Layout
+
+| path | what |
+| --- | --- |
+| `dune-project`, `dune` | stock dune 3.24, rocq 0.14; the flags of every library |
+| `framework.pin` | the framework release this backend builds against: the sha256 of the release's `manifest.json` |
+| `lib/` | the library `Alpha.BackendRiscv` (the printers `AssumptionsPrint.v`, `AcceptPrint.v` are rules, not modules) |
+| `lib/TrustedBase.v` | the trusted base in one file: the two extensionality axioms, the bedrock2/riscv-coq libraries, the reading of the ISA, the processor |
+| `expected-scope.txt`, `expected-accept.txt` | what the assumptions check and the acceptance check compare against |
+| `check` | the four checks, one command |
+
+## The four checks
+
+`./check` runs `dune build @verify` in the image of the pinned release, with the release's compiled form on `ROCQPATH`. It stops at the first red.
+
+| check | what | where its result shows |
+| --- | --- | --- |
+| 1 build | the theory compiles | exit code; `_build/default/lib/*.vo` |
+| 2 rocqchk | each module of the library, once (`-norec`) | `_build/default/lib/rocqchk.out` |
+| 3 assumptions | `Print Assumptions` of the instance side equals the print of `TrustedBase.libraryAxioms`; the scope sentence equals `expected-scope.txt` | `_build/default/lib/assumptions_backend.out`, `allowance_backend.out`, `scope_backend.out` |
+| 4 acceptance | the acceptance print over the released applications (Mailbox, Review) equals `expected-accept.txt` | `_build/default/lib/app_accept.out` |
+
+## The pin
+
+`framework.pin` is one line, `sha256:<hex>`. `check` finds the release whose manifest has that digest (`FRAMEWORK_RELEASES`, default `/mnt/nvme/gc-dev/releases/framework`), compares the compiled tar with the digest the manifest names, unpacks it into `.framework/compiled` and starts the image the manifest names. To move to another release, change the line. Rocq itself refuses a library compiled against another release ("inconsistent assumptions").
+
+## Notes
+
+- The assumptions and acceptance printers depend on every `.vo` of the theory and on `framework.pin` (`(glob_files *.vo)`), where the framework repository's patched dune keys them on the import closure of the printer (`rocq_closure_of`). Stock dune has no such dependency; the coarser key reruns the printers when any module of the library changes, about 25 s.
+- The library keeps the logical name `Alpha.BackendRiscv` of its place in the framework repository.

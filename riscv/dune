@@ -1,0 +1,2 @@
+; Every library stanza's flags live here once: the Stdlib, then warnings.sexp (-w +all, warnings being errors). A stanza field of its own would override :standard.
+(env (_ (rocq (flags (:standard %{read-lines:flags/stdlib.flags} (:include flags/warnings.sexp) -w -default-output-directory)) (rocqdep_flags (:standard %{read-lines:flags/stdlib.flags} -w +module-not-found)))))
