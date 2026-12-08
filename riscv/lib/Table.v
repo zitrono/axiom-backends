@@ -11,7 +11,8 @@ From coqutil Require Import Map.Interface Word.Bitwidth Word.Bitwidth32 Datatype
 From riscv.Spec Require Import Decode.
 From riscv.Utility Require Import Utility bverify.
 From compiler Require Import MMIO Pipeline FlatToRiscvCommon.
-From Alpha.Arch Require Import WordIR_units.WordIR__WordIR WordIR_units.WordIR__WordFit.
+From Alpha.Arch Require Import WordIR_units.WordIR__WordIR.
+From Alpha.ArchKit Require Import WordIR_units.WordIR__WordFit.
 From Alpha.Arch Require Import AppSyntax_units.AppSyntax__Finite AppSyntax_units.AppSyntax__Syntax AppCompile_units.AppCompile__Compile AppToMachine_units.AppToMachine__Cores.
 From Alpha.BackendRiscv Require Import MemMap FrontRefine Naming AppProg Reference.
 
