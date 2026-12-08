@@ -1,0 +1,9 @@
+# The owner reviews every change to what a certification rests on: the trusted base, the expected prints, the pin, the check, the build files, and the protection's own files.
+/riscv/lib/TrustedBase.v      @zitrono
+/riscv/expected-*.txt         @zitrono
+/riscv/framework.pin          @zitrono
+/riscv/check                  @zitrono
+dune-project                  @zitrono
+dune                          @zitrono
+/.github/                     @zitrono
+/.github/CODEOWNERS           @zitrono

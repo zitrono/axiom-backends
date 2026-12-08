@@ -5,6 +5,7 @@
 #   3 assumptions      Print Assumptions of the instance side equals the print of the trusted base's axioms (lib/TrustedBase.v); the scope sentence is expected-scope.txt
 #   4 acceptance       the acceptance print over the released applications is expected-accept.txt
 # Their results are the exit code of `dune build @verify` and, in _build/default/lib: assumptions_backend.out, allowance_backend.out, scope_backend.out, app_accept.out.
+# AXIOM_IMAGE_REF names the image by a reference that ends in @<the manifest's image digest> (the hosted check pulls ghcr.io/zitrono/axiom-build@sha256:...); default: the digest itself, as a local image.
 # FRAMEWORK_RELEASES names the directory of releases (default /mnt/nvme/gc-dev/releases/framework); the release is the one whose manifest.json has the sha256 of framework.pin.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P); cd "$here"
@@ -21,8 +22,10 @@ image=$(field image)
 tar_sha=$(field artefacts compiled)
 [ "$(sha256sum "$rel/framework-compiled.tar" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: framework-compiled.tar of $rel does not have the digest its manifest names" >&2; exit 2; }
 rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/framework-compiled.tar" -C .framework/compiled
+ref=${AXIOM_IMAGE_REF:-$image}
+case "$ref" in "$image"|*"@$image") ;; *) echo "check: AXIOM_IMAGE_REF $ref does not end in @$image, the image the manifest names" >&2; exit 2 ;; esac
 t0=$(date +%s)
 docker run --rm -i --init --network none --user "$(id -u):$(id -g)" --mount "type=bind,src=$here,dst=$here" -w "$here" \
   -e ROCQPATH="$here/.framework/compiled" -e DUNE_CACHE=disabled -e HOME="$here/.framework" \
-  "$image" dune build --root . @verify
+  "$ref" dune build --root . @verify
 echo "check: the four checks are green against $rel (image $image, $(( $(date +%s) - t0 )) s)"
