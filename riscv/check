@@ -1,0 +1,28 @@
+#!/bin/sh
+# ./check: the four checks of this backend against the framework release that framework.pin names, in the image of that release.
+#   1 build            the theory Alpha.BackendRiscv compiles (stock dune, the image's Rocq)
+#   2 rocqchk          rocqchk over each module of this library
+#   3 assumptions      Print Assumptions of the instance side equals the print of the trusted base's axioms (lib/TrustedBase.v); the scope sentence is expected-scope.txt
+#   4 acceptance       the acceptance print over the released applications is expected-accept.txt
+# Their results are the exit code of `dune build @verify` and, in _build/default/lib: assumptions_backend.out, allowance_backend.out, scope_backend.out, app_accept.out.
+# FRAMEWORK_RELEASES names the directory of releases (default /mnt/nvme/gc-dev/releases/framework); the release is the one whose manifest.json has the sha256 of framework.pin.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd -P); cd "$here"
+pin=$(tr -d ' \t\r\n' < framework.pin)
+releases=${FRAMEWORK_RELEASES:-/mnt/nvme/gc-dev/releases/framework}
+rel=
+for d in "$releases"/*/; do
+  [ -f "$d/manifest.json" ] || continue
+  [ "sha256:$(sha256sum "$d/manifest.json" | cut -d' ' -f1)" = "$pin" ] && rel=${d%/} && break
+done
+[ -n "$rel" ] || { echo "check: no release under $releases has the manifest digest $pin" >&2; exit 2; }
+field() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]] if len(sys.argv)<4 else json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]]["sha256"])' "$rel/manifest.json" "$@"; }
+image=$(field image)
+tar_sha=$(field artefacts compiled)
+[ "$(sha256sum "$rel/framework-compiled.tar" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: framework-compiled.tar of $rel does not have the digest its manifest names" >&2; exit 2; }
+rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/framework-compiled.tar" -C .framework/compiled
+t0=$(date +%s)
+docker run --rm -i --init --network none --user "$(id -u):$(id -g)" --mount "type=bind,src=$here,dst=$here" -w "$here" \
+  -e ROCQPATH="$here/.framework/compiled" -e DUNE_CACHE=disabled -e HOME="$here/.framework" \
+  "$image" dune build --root . @verify
+echo "check: the four checks are green against $rel (image $image, $(( $(date +%s) - t0 )) s)"
