@@ -36,7 +36,7 @@
  (alias rocqchk)
  (targets rocqchk.out)
  (deps (glob_files *.vo) ../framework.pin ../flags/stdlib.flags)
- (action (with-stdout-to rocqchk.out (system "rocqchk -o -Q . Alpha.BackendRiscv $(tr '\\n' ' ' < ../flags/stdlib.flags) $(for f in *.vo; do printf -- '-norec Alpha.BackendRiscv.%s ' ${f%.vo}; done)"))))
+ (action (with-stdout-to rocqchk.out (system "rocqchk -o -Q . Alpha.BackendRiscv $(tr '\\n' ' ' < ../flags/stdlib.flags) $(for f in *.vo; do printf -- '-norec Alpha.BackendRiscv.%s ' ${f%.vo}; done) 2>&1"))))
 
 ; the four checks under one name: dune build @verify (check 1 is the build of the theory: its .vo are the dependencies)
 (rule
