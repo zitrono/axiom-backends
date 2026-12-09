@@ -1,12 +1,18 @@
-Mailbox fits for any image and any arguments (L = M = 2^32 - 1) true
-Mailbox ports true largest arity 3 answer cells 2
-Mailbox compiled true valid true instructions 672
-Mailbox encodings true
-Mailbox sizes true code bytes 2688 image cells 12 stack words 14
-Mailbox accepted true
-Review fits for any image and any arguments (L = M = 2^32 - 1) true
-Review ports true largest arity 3 answer cells 3
-Review compiled true valid true instructions 838
-Review encodings true
-Review sizes true code bytes 3352 image cells 6 stack words 13
-Review accepted true
+The mailbox fits for any image and any arguments (L = M = 2^32 - 1) true
+The mailbox ports true largest arity 3 answer cells 3
+The mailbox compiled true valid true instructions 790
+The mailbox encodings true
+The mailbox sizes true code bytes 3160 image cells 12 stack words 15
+The mailbox accepted true
+The messenger fits for any image and any arguments (L = M = 2^32 - 1) true
+The messenger ports true largest arity 3 answer cells 3
+The messenger compiled true valid true instructions 1008
+The messenger encodings true
+The messenger sizes true code bytes 4032 image cells 14 stack words 16
+The messenger accepted true
+The document review workflow fits for any image and any arguments (L = M = 2^32 - 1) true
+The document review workflow ports true largest arity 3 answer cells 3
+The document review workflow compiled true valid true instructions 838
+The document review workflow encodings true
+The document review workflow sizes true code bytes 3352 image cells 6 stack words 13
+The document review workflow accepted true
