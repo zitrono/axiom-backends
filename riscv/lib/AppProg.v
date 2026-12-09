@@ -14,7 +14,7 @@ Section AppProg.
   Definition appX0 : list nat := image (appSig a) (finFo a) (startState (appSig a)).
   (* the largest width of an answer: the tags are 0 and one for each answer of the carrier *)
   Definition appR : nat := fold_left Nat.max (List.map (ansLen a) (seq 0 (Datatypes.S (List.length (@enum A (finA a)))))) 1%nat.
-  Definition appArity (f : F) : nat := List.length (sWho (appSig a) :: sSlots (appSig a) f).
+  Definition appArity (f : F) : nat := List.length (sWho (appSig a) f :: sSlots (appSig a) f).
   Definition appLen : N := N.of_nat (List.length appX0).
   Definition appBound : N := 4294967295%N.
 
