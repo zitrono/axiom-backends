@@ -16,6 +16,28 @@ The RISC-V instance of the `Backend` record of `Alpha.Arch` for bedrock2 source 
 | `expected-scope.txt`, `expected-accept.txt` | what the assumptions check and the acceptance check compare against |
 | `check` | the four checks, one command |
 
+## Running the check on your machine
+
+You need Docker, the GitHub CLI (`gh`) and read access to the private repository `zitrono/project-axiom-team` (where the framework releases are published) and to the private images `ghcr.io/zitrono/axiom-build` and `ghcr.io/zitrono/axiom-backend-riscv`. From the root of a clone of this repository:
+
+```bash
+pin=$(tr -d ' \t\r\n' < riscv/framework.pin)
+tag="fw-$(printf %s "$pin" | cut -c8-23)"
+mkdir -p "$HOME/axiom-releases/$tag"
+gh release download "$tag" --repo zitrono/project-axiom-team --dir "$HOME/axiom-releases/$tag"
+gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin
+image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$HOME/axiom-releases/$tag/manifest.json")
+backend=$(tr -d ' \t\r\n' < riscv/image.pin)
+docker pull "ghcr.io/zitrono/axiom-build@$image"
+docker pull "ghcr.io/zitrono/axiom-backend-riscv@$backend"
+FRAMEWORK_RELEASES="$HOME/axiom-releases" \
+AXIOM_RELEASE_IMAGE_REF="ghcr.io/zitrono/axiom-build@$image" \
+AXIOM_IMAGE_REF="ghcr.io/zitrono/axiom-backend-riscv@$backend" \
+./riscv/check
+```
+
+The release's tag is `fw-` and the first 16 hex digits of the pin. `./check` finds the release in `FRAMEWORK_RELEASES` by the digest of its `manifest.json`, so the directory name does not matter. The docker login needs a token with `read:packages`. These are the same steps as the hosted check (`.github/workflows/check.yml`).
+
 ## The four checks
 
 `./check` runs `dune build @verify` in this backend's image (`image.pin`), after comparing by docker's own record of the layers that the image is the release's image with layers added, with the release's compiled form on `ROCQPATH`. It stops at the first red.
