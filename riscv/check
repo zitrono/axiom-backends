@@ -7,11 +7,11 @@
 # Their results are the exit code of `dune build @verify` and, in _build/default/lib: assumptions_backend.out, allowance_backend.out, scope_backend.out, app_accept.out.
 # THE IMAGE (item backend-names-its-image): image.pin holds the digest of this backend's image. The check starts it only when docker's own record of its layers (RootFS.Layers) begins with exactly the layers of the image the release's manifest names, and has more; any other image is refused (exit 2). Rocq's refusal of a library compiled against another release stays the second line.
 # AXIOM_IMAGE_REF names the backend's image by a reference that ends in @<image.pin's digest>, AXIOM_RELEASE_IMAGE_REF the release's image by a reference that ends in @<the manifest's image digest> (the hosted check pulls ghcr.io/zitrono/axiom-backend-riscv@sha256:... and ghcr.io/zitrono/axiom-build@sha256:...); default: the digests themselves, as local images.
-# FRAMEWORK_RELEASES names the directory of releases (default /mnt/nvme/gc-dev/releases/framework); the release is the one whose manifest.json has the sha256 of framework.pin.
+# FRAMEWORK_RELEASES names the directory of releases (default $HOME/axiom-releases); the release is the one whose manifest.json has the sha256 of framework.pin.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P); cd "$here"
 pin=$(tr -d ' \t\r\n' < framework.pin)
-releases=${FRAMEWORK_RELEASES:-/mnt/nvme/gc-dev/releases/framework}
+releases=${FRAMEWORK_RELEASES:-$HOME/axiom-releases}
 rel=
 for d in "$releases"/*/; do
   [ -f "$d/manifest.json" ] || continue

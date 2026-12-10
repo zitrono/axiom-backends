@@ -51,7 +51,7 @@ The release's tag is `fw-` and the first 16 hex digits of the pin. `./check` fin
 
 ## The pin
 
-`framework.pin` is one line, `sha256:<hex>`. `check` finds the release whose manifest has that digest (`FRAMEWORK_RELEASES`, default `/mnt/nvme/gc-dev/releases/framework`), compares the compiled tar with the digest the manifest names, unpacks it into `.framework/compiled` and starts the backend's image. The image must be the one `image.pin` names, and its `RootFS.Layers` must begin with exactly the layers of the image the manifest names and have more; otherwise `./check` stops (exit 2) before any build. To move to another release, change the line. Rocq itself refuses a library compiled against another release ("inconsistent assumptions").
+`framework.pin` is one line, `sha256:<hex>`. `check` finds the release whose manifest has that digest (`FRAMEWORK_RELEASES`, default `$HOME/axiom-releases`), compares the compiled tar with the digest the manifest names, unpacks it into `.framework/compiled` and starts the backend's image. The image must be the one `image.pin` names, and its `RootFS.Layers` must begin with exactly the layers of the image the manifest names and have more; otherwise `./check` stops (exit 2) before any build. To move to another release, change the line. Rocq itself refuses a library compiled against another release ("inconsistent assumptions").
 
 ## Notes
 
