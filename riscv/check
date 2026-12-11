@@ -33,9 +33,11 @@ PY
 ) || exit 2
 [ $# -eq 3 ] || exit 2
 image=$1; tar_file=$2; tar_sha=$3
-# image.pin: lines "index sha256:..", "amd64 sha256:..", "arm64 sha256:.."
-backend=$(awk -v a="$arch" '$1==a && NF==2 {print $2}' image.pin)
-case "$backend" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "check: image.pin holds no sha256 digest for $arch" >&2; exit 2 ;; esac
+# image.pin: lines "index sha256:<index>", "amd64 sha256:<manifest> sha256:<config>", "arm64 sha256:<manifest> sha256:<config>"
+set -- $(awk -v a="$arch" '$1==a && NF==3 {print $2, $3}' image.pin)
+[ $# -eq 2 ] || { echo "check: image.pin has no line '$arch <manifest digest> <config digest>'" >&2; exit 2; }
+backend=$1; bconfig=$2
+for d in "$backend" "$bconfig"; do case "$d" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "check: image.pin holds no sha256 digest in its $arch line" >&2; exit 2 ;; esac; done
 [ "$(sha256sum "$rel/$tar_file" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: $tar_file of $rel does not have the digest its manifest names" >&2; exit 2; }
 rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/$tar_file" -C .framework/compiled
 ref=${JABR_IMAGE_REF:-$backend}
@@ -43,19 +45,22 @@ case "$ref" in "$backend"|*"@$backend") ;; *) echo "check: JABR_IMAGE_REF $ref d
 rref=${JABR_CONSUMER_IMAGE_REF:-$image}
 case "$rref" in "$image"|*"@$image") ;; *) echo "check: JABR_CONSUMER_IMAGE_REF $rref does not end in @$image, the $arch consumer image the manifest names" >&2; exit 2 ;; esac
 # the prefix check, by docker's own record of the two images and not by trust: the backend's image is the consumer image of this architecture with a layer added
-python3 -I - "$backend" "$image" "$ref" "$rref" "$arch" <<'PY' || exit 2
+python3 -I - "$backend" "$bconfig" "$image" "$ref" "$rref" "$arch" <<'PY' || exit 2
 import json, subprocess, sys
-backend, image, ref, rref, arch = sys.argv[1:]
-def inspect(r, want):
+backend, bconfig, image, ref, rref, arch = sys.argv[1:]
+def inspect(r, manifest, config):
     p = subprocess.run(['docker', 'image', 'inspect', r], capture_output=True, text=True)
     if p.returncode: sys.exit('check: docker has no image %s' % r)
     i = json.loads(p.stdout)[0]
-    # the digest of the image: its id (containerd image store) or the digest it was pulled by (classic store, where the id is the config's digest)
-    if i['Id'] != want and not any(d.endswith('@' + want) for d in i.get('RepoDigests') or []):
-        sys.exit('check: the image %s is %s, not the %s that is named for it' % (r, i['Id'], want))
+    # the image is the one named by its content: its id is the manifest digest (containerd image store) or the config digest (classic store); the digest it was pulled by (RepoDigests) is a third match
+    if i['Id'] == manifest: how = 'id = manifest digest'
+    elif config and i['Id'] == config: how = 'id = config digest'
+    elif any(d.endswith('@' + manifest) for d in i.get('RepoDigests') or []): how = 'pulled by manifest digest'
+    else: sys.exit('check: the image %s is %s, not the %s that is named for it' % (r, i['Id'], manifest))
+    print('check: %s matched by %s' % (r, how))
     return i['Architecture'], i['RootFS']['Layers']
-ra, below = inspect(rref, image)
-ba, above = inspect(ref, backend)
+ra, below = inspect(rref, image, None)
+ba, above = inspect(ref, backend, bconfig)
 if ra != arch or ba != arch: sys.exit('check: the images are %s and %s, not %s' % (ra, ba, arch))
 if len(above) <= len(below) or above[:len(below)] != below: sys.exit('check: the layers of the backend image %s (%d) do not begin with the %d layers of the consumer image %s: refused' % (backend, len(above), len(below), image))
 print('check: %s: the backend image %s is the consumer image %s with %d layer(s) added' % (arch, backend, image, len(above) - len(below)))

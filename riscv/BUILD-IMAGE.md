@@ -4,16 +4,16 @@
 
 ## The format of `image.pin`
 
-Three lines, each a key and a digest, separated by one space:
+Three lines. The first is `index` and a digest. The other two are an architecture, the manifest digest and the config digest of that architecture's backend image, separated by single spaces:
 
 ```
 index sha256:61b33ad07a7290b52a4a8435383c45442d982b8936f557f4c8ba9d0537b367d7
-amd64 sha256:a9141f4493fd2248fcf1fd384615d81f82bcbd8d8cb50a6a0b1be5dbc3ff162a
-arm64 sha256:2ffb2ffb2822543f667212b10bc652ef379fd0e0649638b08aba9b7aca4afbac
+amd64 sha256:a9141f4493fd2248fcf1fd384615d81f82bcbd8d8cb50a6a0b1be5dbc3ff162a sha256:b8262a7b92b4a32f6e916e39ab45deef63374642376504154b89d60fe009f045
+arm64 sha256:2ffb2ffb2822543f667212b10bc652ef379fd0e0649638b08aba9b7aca4afbac sha256:dfe1ceaed5c47607e3843561db3d8eb216339cde8edb4e4210333f397d24ead5
 ```
 
 - `index` is the digest of the multi-architecture index `ghcr.io/zitrono/jabr-backend-riscv@sha256:61b33ad0…`. Nothing reads it in the check; it is the one name to hand to a person who pulls the image without choosing an architecture.
-- `amd64` and `arm64` are the digests of the backend's image for each architecture: the manifest digest, which is also the image id in docker's containerd image store and the digest an image pulled by `repo@digest` carries in `RepoDigests`. `./check` reads the line of the architecture of the machine it runs on.
+- The first digest of an architecture's line is the manifest digest of that architecture's image. It is the image id in docker's containerd image store and the digest a pull by `repo@digest` records. The second is the config digest, which is the image id in docker's classic store. Both come from the manifest: `docker buildx imagetools inspect --raw ghcr.io/zitrono/jabr-backend-riscv@<manifest digest>` prints it, and its `config.digest` is the second. `./check` reads the line of the architecture of the machine it runs on.
 
 ## What the image is
 
@@ -40,7 +40,7 @@ A new framework release on new consumer images needs new backend images on them,
 
 `./check` picks the architecture of the machine (`docker info`), reads that architecture's line of `image.pin` and the consumer image digest of that architecture from the release manifest, and asks docker for `RootFS.Layers` of both images before any build. It starts the build only when
 
-1. each image is the digest it is named by (its id, or the digest it was pulled by) and is an image of this architecture;
+1. each image is the one it is named by, and is an image of this architecture. For the backend image, docker's id of it equals the manifest digest (containerd store) or the config digest (classic store) that `image.pin` names; a pull by the manifest digest (`RepoDigests`) is also accepted. For the consumer image the release manifest names only the manifest digest, so the id equals it or the pull was by it. The check prints which match it used;
 2. the layers of the backend image begin with exactly the layers of the consumer image, and there are more.
 
 Anything else stops the check with exit 2 and the reason: an image that docker does not have, one of the other architecture, one with other layers, one with the same layers (nothing added), or the consumer image itself. A manifest without `consumer.images` and `compiled-ARCH` artefacts (the older single-tar form) is refused. The comparison is docker's own record and is not taken on trust. Rocq's refusal of a library compiled against another release ("inconsistent assumptions") stays as the second line.

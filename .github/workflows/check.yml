@@ -33,7 +33,7 @@ jobs:
           docker pull "ghcr.io/zitrono/jabr-consumer@$image"
           echo "JABR_CONSUMER_IMAGE_REF=ghcr.io/zitrono/jabr-consumer@$image" >> "$GITHUB_ENV"
           # the backend's own image for this architecture (riscv/image.pin): the consumer image with the backend's libraries added as one layer; ./check compares the layers of the two
-          backend=$(awk -v a="$arch" '$1==a && NF==2 {print $2}' riscv/image.pin)
+          backend=$(awk -v a="$arch" '$1==a && NF==3 {print $2}' riscv/image.pin)
           docker pull "ghcr.io/zitrono/jabr-backend-riscv@$backend"
           echo "JABR_IMAGE_REF=ghcr.io/zitrono/jabr-backend-riscv@$backend" >> "$GITHUB_ENV"
           echo "FRAMEWORK_RELEASES=$RUNNER_TEMP/releases" >> "$GITHUB_ENV"
