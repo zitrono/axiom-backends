@@ -1,7 +1,7 @@
-# The hosted check of the backends in this repository: each backend folder's own ./check against the framework release its framework.pin names, in the backend's image (image.pin), which ./check compares by layers with the release's image.
+# The hosted check of the backends in this repository: each backend folder's own ./check against the framework release its framework.pin names, in the backend's image for amd64 (image.pin), which ./check compares by layers with the release's consumer image for amd64.
 # It runs on pushes to branches of this repository, where the secret exists. It has no pull_request trigger: a pull request from a fork gets no secret and is not run here; the owner's own run (the certification run of the registry) checks it.
-# It runs on a GitHub-hosted runner. No self-hosted runner, ever.
-# Secret AXIOM_RELEASES_TOKEN (the owner's, set by the owner): a token that reads the private repository zitrono/project-axiom-team (releases) and the private container packages ghcr.io/zitrono/axiom-build and ghcr.io/zitrono/axiom-backend-riscv (read:packages).
+# It runs on a GitHub-hosted runner (ubuntu-latest, amd64). No self-hosted runner, ever.
+# Secret AXIOM_RELEASES_TOKEN (the owner's, set by the owner): a token that reads the private repository zitrono/jabr-team (releases) and the private container packages ghcr.io/zitrono/jabr-consumer and ghcr.io/zitrono/jabr-backend-riscv (read:packages).
 name: check
 on:
   push:
@@ -16,25 +16,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # tag v4.4.0 (the tag v4 named this commit on 2026-12-08); a tag moves, a commit does not
         with:
           persist-credentials: false
-      - name: The pinned release and the image
+      - name: The pinned release and the images
         env:
           GH_TOKEN: ${{ secrets.AXIOM_RELEASES_TOKEN }}
         run: |
           set -eu
           [ -n "$GH_TOKEN" ] || { echo "no secret AXIOM_RELEASES_TOKEN: the hosted check cannot fetch the release" >&2; exit 1; }
+          arch=amd64
           pin=$(tr -d ' \t\r\n' < riscv/framework.pin)
           tag="fw-$(printf %s "$pin" | cut -c8-23)"
           mkdir -p "$RUNNER_TEMP/releases/$tag"
-          gh release download "$tag" --repo zitrono/project-axiom-team --dir "$RUNNER_TEMP/releases/$tag"
-          # the image the release names, pulled by its digest from the private registry with the same token
-          image=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$RUNNER_TEMP/releases/$tag/manifest.json")
+          gh release download "$tag" --repo zitrono/jabr-team --dir "$RUNNER_TEMP/releases/$tag"
+          # the consumer image the release names for this architecture, pulled by its digest from the private registry with the same token
+          image=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["consumer"]["images"][sys.argv[2]])' "$RUNNER_TEMP/releases/$tag/manifest.json" "$arch")
           echo "$GH_TOKEN" | docker login ghcr.io -u zitrono --password-stdin
-          docker pull "ghcr.io/zitrono/axiom-build@$image"
-          echo "AXIOM_RELEASE_IMAGE_REF=ghcr.io/zitrono/axiom-build@$image" >> "$GITHUB_ENV"
-          # the backend's own image (riscv/image.pin): the release's image with the backend's libraries added as layers; ./check compares the layers of the two
-          backend=$(tr -d ' \t\r\n' < riscv/image.pin)
-          docker pull "ghcr.io/zitrono/axiom-backend-riscv@$backend"
-          echo "AXIOM_IMAGE_REF=ghcr.io/zitrono/axiom-backend-riscv@$backend" >> "$GITHUB_ENV"
+          docker pull "ghcr.io/zitrono/jabr-consumer@$image"
+          echo "JABR_CONSUMER_IMAGE_REF=ghcr.io/zitrono/jabr-consumer@$image" >> "$GITHUB_ENV"
+          # the backend's own image for this architecture (riscv/image.pin): the consumer image with the backend's libraries added as one layer; ./check compares the layers of the two
+          backend=$(awk -v a="$arch" '$1==a && NF==3 {print $2}' riscv/image.pin)
+          docker pull "ghcr.io/zitrono/jabr-backend-riscv@$backend"
+          echo "JABR_IMAGE_REF=ghcr.io/zitrono/jabr-backend-riscv@$backend" >> "$GITHUB_ENV"
           echo "FRAMEWORK_RELEASES=$RUNNER_TEMP/releases" >> "$GITHUB_ENV"
       - name: The four checks of the reference backend
         run: ./riscv/check

@@ -1,52 +1,72 @@
 #!/bin/sh
-# ./check: the four checks of this backend against the framework release that framework.pin names, in the backend's own image (image.pin): the release's image with the backend's libraries added as layers and nothing else.
+# ./check: the four checks of this backend against the framework release that framework.pin names, in the backend's own image (image.pin) for the architecture of this machine: that architecture's consumer image with the backend's libraries added as one layer and nothing else.
 #   1 build            the theory Alpha.BackendRiscv compiles (stock dune, the image's Rocq)
 #   2 rocqchk          rocqchk over each module of this library
 #   3 assumptions      Print Assumptions of the instance side equals the print of the trusted base's axioms (lib/TrustedBase.v); the scope sentence is expected-scope.txt
 #   4 acceptance       the acceptance print over the released applications is expected-accept.txt
 # Their results are the exit code of `dune build @verify` and, in _build/default/lib: assumptions_backend.out, allowance_backend.out, scope_backend.out, app_accept.out.
-# THE IMAGE (item backend-names-its-image): image.pin holds the digest of this backend's image. The check starts it only when docker's own record of its layers (RootFS.Layers) begins with exactly the layers of the image the release's manifest names, and has more; any other image is refused (exit 2). Rocq's refusal of a library compiled against another release stays the second line.
-# AXIOM_IMAGE_REF names the backend's image by a reference that ends in @<image.pin's digest>, AXIOM_RELEASE_IMAGE_REF the release's image by a reference that ends in @<the manifest's image digest> (the hosted check pulls ghcr.io/zitrono/axiom-backend-riscv@sha256:... and ghcr.io/zitrono/axiom-build@sha256:...); default: the digests themselves, as local images.
-# FRAMEWORK_RELEASES names the directory of releases (default $HOME/axiom-releases); the release is the one whose manifest.json has the sha256 of framework.pin.
+# THE ARCHITECTURE: amd64 or arm64, from `docker info` (uname -m when docker does not say). A .vo compiled on one architecture does not load on the other, so everything below is per architecture.
+# THE IMAGE: image.pin holds the digest of this backend's image for each architecture (format in BUILD-IMAGE.md). The check starts the image of this machine's architecture only when docker's own record of its layers (RootFS.Layers) begins with exactly the layers of the consumer image the release's manifest names for that architecture (consumer.images.ARCH), and has more; any other image is refused (exit 2). Rocq's refusal of a library compiled against another release stays the second line.
+# JABR_IMAGE_REF names the backend's image by a reference that ends in @<image.pin's digest for this architecture>, JABR_CONSUMER_IMAGE_REF the consumer image by a reference that ends in @<the manifest's digest for this architecture> (the hosted check pulls ghcr.io/zitrono/jabr-backend-riscv@sha256:... and ghcr.io/zitrono/jabr-consumer@sha256:...); default: the digests themselves, as local images.
+# FRAMEWORK_RELEASES names the directory of releases (default $HOME/jabr-releases); the release is the one whose manifest.json has the sha256 of framework.pin.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P); cd "$here"
+raw=$(docker info --format '{{.Architecture}}' 2>/dev/null || true); [ -n "$raw" ] || raw=$(uname -m)
+case "$raw" in x86_64|amd64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "check: architecture $raw is neither amd64 nor arm64" >&2; exit 2 ;; esac
 pin=$(tr -d ' \t\r\n' < framework.pin)
-releases=${FRAMEWORK_RELEASES:-$HOME/axiom-releases}
+releases=${FRAMEWORK_RELEASES:-$HOME/jabr-releases}
 rel=
 for d in "$releases"/*/; do
   [ -f "$d/manifest.json" ] || continue
   [ "sha256:$(sha256sum "$d/manifest.json" | cut -d' ' -f1)" = "$pin" ] && rel=${d%/} && break
 done
 [ -n "$rel" ] || { echo "check: no release under $releases has the manifest digest $pin" >&2; exit 2; }
-field() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]] if len(sys.argv)<4 else json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]]["sha256"])' "$rel/manifest.json" "$@"; }
-image=$(field image)      # the release's image
-backend=$(tr -d ' \t\r\n' < image.pin)
-case "$backend" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "check: image.pin holds no sha256 digest" >&2; exit 2 ;; esac
-tar_sha=$(field artefacts compiled)
-[ "$(sha256sum "$rel/framework-compiled.tar" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: framework-compiled.tar of $rel does not have the digest its manifest names" >&2; exit 2; }
-rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/framework-compiled.tar" -C .framework/compiled
-ref=${AXIOM_IMAGE_REF:-$backend}
-case "$ref" in "$backend"|*"@$backend") ;; *) echo "check: AXIOM_IMAGE_REF $ref does not end in @$backend, the image image.pin names" >&2; exit 2 ;; esac
-rref=${AXIOM_RELEASE_IMAGE_REF:-$image}
-case "$rref" in "$image"|*"@$image") ;; *) echo "check: AXIOM_RELEASE_IMAGE_REF $rref does not end in @$image, the image the manifest names" >&2; exit 2 ;; esac
-# the prefix check, by docker's own record of the two images and not by trust: the backend's image is the release's image with layers added
-python3 -I - "$backend" "$image" "$ref" "$rref" <<'PY' || exit 2
+# the manifest's consumer image and compiled tar for this architecture; the old form (one image, one framework-compiled.tar for all) is refused
+set -- $(python3 -I - "$rel/manifest.json" "$arch" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1])); a = sys.argv[2]
+try:
+    print(m['consumer']['images'][a], m['artefacts']['compiled-' + a]['file'], m['artefacts']['compiled-' + a]['sha256'])
+except KeyError:
+    sys.exit('check: the manifest names no consumer image or compiled tar for %s (a release before the per-architecture form is not supported: use a release with consumer.images and compiled-ARCH artefacts)' % a)
+PY
+) || exit 2
+[ $# -eq 3 ] || exit 2
+image=$1; tar_file=$2; tar_sha=$3
+# image.pin: lines "index sha256:<index>", "amd64 sha256:<manifest> sha256:<config>", "arm64 sha256:<manifest> sha256:<config>"
+set -- $(awk -v a="$arch" '$1==a && NF==3 {print $2, $3}' image.pin)
+[ $# -eq 2 ] || { echo "check: image.pin has no line '$arch <manifest digest> <config digest>'" >&2; exit 2; }
+backend=$1; bconfig=$2
+for d in "$backend" "$bconfig"; do case "$d" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "check: image.pin holds no sha256 digest in its $arch line" >&2; exit 2 ;; esac; done
+[ "$(sha256sum "$rel/$tar_file" | cut -d' ' -f1)" = "$tar_sha" ] || { echo "check: $tar_file of $rel does not have the digest its manifest names" >&2; exit 2; }
+rm -rf .framework; mkdir -p .framework/compiled; tar -xf "$rel/$tar_file" -C .framework/compiled
+ref=${JABR_IMAGE_REF:-$backend}
+case "$ref" in "$backend"|*"@$backend") ;; *) echo "check: JABR_IMAGE_REF $ref does not end in @$backend, the $arch image image.pin names" >&2; exit 2 ;; esac
+rref=${JABR_CONSUMER_IMAGE_REF:-$image}
+case "$rref" in "$image"|*"@$image") ;; *) echo "check: JABR_CONSUMER_IMAGE_REF $rref does not end in @$image, the $arch consumer image the manifest names" >&2; exit 2 ;; esac
+# the prefix check, by docker's own record of the two images and not by trust: the backend's image is the consumer image of this architecture with a layer added
+python3 -I - "$backend" "$bconfig" "$image" "$ref" "$rref" "$arch" <<'PY' || exit 2
 import json, subprocess, sys
-backend, image, ref, rref = sys.argv[1:]
-def inspect(r):
-    p = subprocess.run(['docker', 'image', 'inspect', '--format', '{{.Id}} {{json .RootFS.Layers}}', r], capture_output=True, text=True)
+backend, bconfig, image, ref, rref, arch = sys.argv[1:]
+def inspect(r, manifest, config):
+    p = subprocess.run(['docker', 'image', 'inspect', r], capture_output=True, text=True)
     if p.returncode: sys.exit('check: docker has no image %s' % r)
-    i, _, l = p.stdout.strip().partition(' ')
-    return i, json.loads(l)
-rid, below = inspect(rref)
-bid, above = inspect(ref)
-if rid != image: sys.exit('check: the release image %s is %s, not the %s the manifest names' % (rref, rid, image))
-if bid != backend: sys.exit('check: the backend image %s is %s, not the %s image.pin names' % (ref, bid, backend))
-if len(above) <= len(below) or above[:len(below)] != below: sys.exit('check: the layers of the backend image %s (%d) do not begin with the %d layers of the release image %s: refused' % (backend, len(above), len(below), image))
-print('check: the backend image %s is the release image %s with %d layer(s) added' % (backend, image, len(above) - len(below)))
+    i = json.loads(p.stdout)[0]
+    # the image is the one named by its content: its id is the manifest digest (containerd image store) or the config digest (classic store); the digest it was pulled by (RepoDigests) is a third match
+    if i['Id'] == manifest: how = 'id = manifest digest'
+    elif config and i['Id'] == config: how = 'id = config digest'
+    elif any(d.endswith('@' + manifest) for d in i.get('RepoDigests') or []): how = 'pulled by manifest digest'
+    else: sys.exit('check: the image %s is %s, not the %s that is named for it' % (r, i['Id'], manifest))
+    print('check: %s matched by %s' % (r, how))
+    return i['Architecture'], i['RootFS']['Layers']
+ra, below = inspect(rref, image, None)
+ba, above = inspect(ref, backend, bconfig)
+if ra != arch or ba != arch: sys.exit('check: the images are %s and %s, not %s' % (ra, ba, arch))
+if len(above) <= len(below) or above[:len(below)] != below: sys.exit('check: the layers of the backend image %s (%d) do not begin with the %d layers of the consumer image %s: refused' % (backend, len(above), len(below), image))
+print('check: %s: the backend image %s is the consumer image %s with %d layer(s) added' % (arch, backend, image, len(above) - len(below)))
 PY
 t0=$(date +%s)
 docker run --rm -i --init --network none --user "$(id -u):$(id -g)" --mount "type=bind,src=$here,dst=$here" -w "$here" \
   -e ROCQPATH="$here/.framework/compiled" -e DUNE_CACHE=disabled -e HOME="$here/.framework" \
   "$ref" dune build --root . @verify
-echo "check: the four checks are green against $rel (backend image $backend on release image $image, $(( $(date +%s) - t0 )) s)"
+echo "check: the four checks are green on $arch against $rel (backend image $backend on consumer image $image, $(( $(date +%s) - t0 )) s)"

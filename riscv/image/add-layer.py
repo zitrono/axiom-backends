@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """add-layer BASE_IMAGE FROM_IMAGE DIFF_ID TAG: the image BASE_IMAGE with one layer of FROM_IMAGE added on top, and nothing else (item backend-names-its-image).
 
-  BASE_IMAGE   the framework release's image (the digest its manifest.json names), a local image
+  BASE_IMAGE   the consumer image of one architecture (the digest the release manifest names in consumer.images), a local image
   FROM_IMAGE   a local image that holds the layer; DIFF_ID is the layer's id in its RootFS.Layers (sha256 of the uncompressed tar)
   TAG          the tag the result is loaded under
 
